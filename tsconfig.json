@@ -19,7 +19,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@api-schema": ["../../packages/openapi/generated/typescript-client/schema.d.ts"]
     }
   },
   "include": [

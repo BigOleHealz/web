@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model alembic_version {
+  version_num String @id(map: "alembic_version_pkc") @db.VarChar(32)
+}
+
+model categories {
+  id     Int      @id @default(autoincrement()) @db.SmallInt
+  slug   String   @unique
+  label  String
+  events events[]
+}
+
+model events {
+  id           String        @id @db.Uuid
+  external_id  String?
+  source       String?
+  canonical_id String?       @db.Uuid
+  title        String
+  description  String?
+  start_at     DateTime      @db.Timestamptz(6)
+  end_at       DateTime?     @db.Timestamptz(6)
+  venue_id     String?       @db.Uuid
+  category_id  Int?          @db.SmallInt
+  ticket_url   String?
+  price_min    Decimal?      @db.Decimal(10, 2)
+  price_max    Decimal?      @db.Decimal(10, 2)
+  image_url    String?
+  raw_payload  Json?
+  embedding_id String?
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  ticket_links Json?
+  events       events?       @relation("eventsToevents", fields: [canonical_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_events events[]      @relation("eventsToevents")
+  categories   categories?   @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  venues       venues?       @relation(fields: [venue_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invites      invites[]
+  user_events  user_events[]
+
+  @@unique([source, external_id])
+  @@index([start_at])
+  @@index([venue_id])
+}
+
+model ingestion_runs {
+  id             String    @id @db.Uuid
+  source         String
+  started_at     DateTime  @db.Timestamptz(6)
+  finished_at    DateTime? @db.Timestamptz(6)
+  events_fetched Int       @default(0)
+  events_new     Int       @default(0)
+  events_deduped Int       @default(0)
+  error          String?
+}
+
+model invites {
+  id              String   @id @db.Uuid
+  event_id        String   @db.Uuid
+  sender_id       String   @db.Uuid
+  recipient_phone String
+  status          String
+  twilio_sid      String?
+  deep_link       String
+  sent_at         DateTime @default(now()) @db.Timestamptz(6)
+  events          events   @relation(fields: [event_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users           users    @relation(fields: [sender_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model oauth_tokens {
+  user_id       String    @id @db.Uuid
+  provider      String
+  access_token  String
+  refresh_token String?
+  expires_at    DateTime? @db.Timestamptz(6)
+  scopes        String[]
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  users         users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model user_events {
+  user_id    String   @db.Uuid
+  event_id   String   @db.Uuid
+  action     String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  events     events   @relation(fields: [event_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([user_id, event_id, action])
+  @@index([user_id, created_at], map: "user_events_user_id_idx")
+}
+
+model users {
+  id             String        @id @db.Uuid
+  email          String        @unique
+  name           String?
+  avatar_url     String?
+  oauth_provider String
+  oauth_sub      String
+  spotify_token  Json?
+  created_at     DateTime      @default(now()) @db.Timestamptz(6)
+  invites        invites[]
+  user_events    user_events[]
+  oauth_tokens   oauth_tokens?
+
+  @@unique([oauth_provider, oauth_sub])
+}
+
+model venues {
+  id         String                    @id @db.Uuid
+  name       String
+  address    String?
+  location   Unsupported("geography")?
+  place_id   String?
+  created_at DateTime                  @default(now()) @db.Timestamptz(6)
+  phone      String?
+  website    String?
+  events     events[]
+
+  @@index([location], map: "idx_venues_location", type: Gist)
+}
