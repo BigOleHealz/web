@@ -23,7 +23,7 @@ export type UseEventsState =
 export function useEvents(
   center: { lat: number; lng: number } | null,
   filters: EventFilters = {},
-  radiusKm = 50,
+  radiusKm = 100,
 ) {
   const [state, setState] = useState<UseEventsState>({ status: "idle" });
   const abortRef = useRef<AbortController | null>(null);
