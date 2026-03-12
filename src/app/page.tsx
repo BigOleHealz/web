@@ -1,14 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useMemo } from "react";
-import { Search, SlidersHorizontal, MapPin } from "lucide-react";
+import { useState } from "react";
+import { Search, SlidersHorizontal, MapPin, Loader2 } from "lucide-react";
 import EventCard from "@/components/events/EventCard";
 import EventDetail from "@/components/events/EventDetail";
 import EventFilters from "@/components/events/EventFilters";
 import DateRangeFilter, { type DateRange } from "@/components/events/DateRangeFilter";
 import InviteModal from "@/components/invite/InviteModal";
-import { MOCK_EVENTS, type MockEvent } from "@/lib/mock-events";
+import { useGeolocation } from "@/hooks/useGeolocation";
+import { useEvents } from "@/hooks/useEvents";
+import type { Event } from "@/types/event";
 
 // Leaflet requires browser APIs — import dynamically to skip SSR
 const EventMap = dynamic(() => import("@/components/map/EventMap"), {
@@ -21,31 +23,22 @@ const EventMap = dynamic(() => import("@/components/map/EventMap"), {
 });
 
 export default function Home() {
+  const { state: geoState, center: geoCenter } = useGeolocation();
+
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [dateRange, setDateRange] = useState<DateRange>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [inviteEvent, setInviteEvent] = useState<MockEvent | null>(null);
+  const [inviteEvent, setInviteEvent] = useState<Event | null>(null);
 
-  const filteredEvents = useMemo(() => {
-    return MOCK_EVENTS.filter((e) => {
-      const matchesCategory =
-        categoryFilter === "all" || e.category.slug === categoryFilter;
-      const matchesSearch =
-        !searchQuery ||
-        e.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        e.venue.name.toLowerCase().includes(searchQuery.toLowerCase());
-      const eventStart = new Date(e.start_at);
-      const matchesDate =
-        !dateRange ||
-        (eventStart >= dateRange.start && eventStart <= dateRange.end);
-      return matchesCategory && matchesSearch && matchesDate;
-    });
-  }, [categoryFilter, searchQuery, dateRange]);
+  // Fetch real events from the database whenever location or filters change
+  const { state: eventsState, events } = useEvents(
+    geoCenter,
+    { category: categoryFilter, q: searchQuery, dateRange },
+  );
 
-  const selectedEvent =
-    MOCK_EVENTS.find((e) => e.id === selectedId) ?? null;
+  const selectedEvent = events.find((e) => e.id === selectedId) ?? null;
 
   const handleSelect = (id: string) => {
     setSelectedId(id);
@@ -69,7 +62,11 @@ export default function Home() {
               <span>Nearby</span>
             </div>
             <div className="ml-auto flex items-center gap-1 text-zinc-500 text-xs bg-white/5 px-2.5 py-1 rounded-full">
-              <span>{filteredEvents.length} events</span>
+              {eventsState.status === "loading" ? (
+                <Loader2 size={12} className="animate-spin" />
+              ) : (
+                <span>{events.length} events</span>
+              )}
             </div>
           </div>
 
@@ -99,14 +96,25 @@ export default function Home() {
 
         {/* Event list */}
         <div className="flex-1 overflow-y-auto overscroll-contain">
-          {filteredEvents.length === 0 ? (
+          {eventsState.status === "loading" ? (
+            <div className="flex flex-col items-center justify-center h-full gap-3 text-zinc-600 p-8">
+              <Loader2 size={28} className="animate-spin" />
+              <p className="text-sm text-center">Finding events near you…</p>
+            </div>
+          ) : eventsState.status === "error" ? (
             <div className="flex flex-col items-center justify-center h-full gap-3 text-zinc-600 p-8">
               <MapPin size={32} />
-              <p className="text-sm text-center">No events match your filters</p>
+              <p className="text-sm text-center">Could not load events</p>
+              <p className="text-xs text-zinc-700">{eventsState.message}</p>
+            </div>
+          ) : events.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full gap-3 text-zinc-600 p-8">
+              <MapPin size={32} />
+              <p className="text-sm text-center">No events found nearby</p>
             </div>
           ) : (
             <div className="p-3 space-y-2">
-              {filteredEvents.map((event) => (
+              {events.map((event) => (
                 <EventCard
                   key={event.id}
                   event={event}
@@ -122,9 +130,11 @@ export default function Home() {
       {/* ── Map ── */}
       <div className="flex-1 relative">
         <EventMap
-          events={filteredEvents}
+          events={events}
           selectedId={selectedId}
           onSelect={handleSelect}
+          initialCenter={geoCenter}
+          showUserMarker={geoState.status === "resolved"}
         />
 
         {/* Mobile: top search bar */}
@@ -146,8 +156,31 @@ export default function Home() {
 
         {/* Event count badge (desktop) */}
         <div className="hidden md:block absolute bottom-6 right-6 z-10 bg-zinc-900/90 backdrop-blur-sm border border-white/10 rounded-full px-3 py-1.5 text-xs text-zinc-400">
-          Austin, TX · {filteredEvents.length} events this week
+          {eventsState.status === "loading" ? (
+            <Loader2 size={12} className="animate-spin inline" />
+          ) : (
+            `${events.length} events nearby`
+          )}
         </div>
+
+        {/* Geolocation status indicator */}
+        {geoState.status === "locating" && (
+          <div className="absolute bottom-6 left-6 z-10 flex items-center gap-2 bg-zinc-900/90 backdrop-blur-sm border border-white/10 rounded-full px-3 py-1.5 text-xs text-zinc-400">
+            <div className="w-3 h-3 rounded-full border border-blue-400 border-t-transparent animate-spin" />
+            Locating you…
+          </div>
+        )}
+        {geoState.status === "resolved" && (
+          <div className="absolute bottom-6 left-6 z-10 flex items-center gap-1.5 bg-zinc-900/90 backdrop-blur-sm border border-white/10 rounded-full px-3 py-1.5 text-xs text-blue-400">
+            <div className="w-2 h-2 rounded-full bg-blue-400" />
+            Near you
+          </div>
+        )}
+        {(geoState.status === "denied" || geoState.status === "unavailable") && (
+          <div className="absolute bottom-6 left-6 z-10 bg-zinc-900/90 backdrop-blur-sm border border-white/10 rounded-full px-3 py-1.5 text-xs text-zinc-500">
+            Location unavailable
+          </div>
+        )}
 
         {/* ── Event detail panel (desktop: right slide-in) ── */}
         <div
@@ -185,7 +218,7 @@ export default function Home() {
         {!detailOpen && (
           <div className="md:hidden absolute bottom-0 inset-x-0 z-10">
             <div className="flex gap-3 overflow-x-auto scrollbar-none p-4 pb-6">
-              {filteredEvents.map((event) => (
+              {events.map((event) => (
                 <div key={event.id} className="w-64 shrink-0">
                   <EventCard
                     event={event}

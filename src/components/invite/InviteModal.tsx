@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { X, Search, Check, Send } from "lucide-react";
-import type { MockEvent } from "@/lib/mock-events";
+import type { Event } from "@/types/event";
 
 const MOCK_CONTACTS = [
   { name: "Alex Rivera", phone: "+15124441234" },
@@ -14,7 +14,7 @@ const MOCK_CONTACTS = [
 ];
 
 interface InviteModalProps {
-  event: MockEvent | null;
+  event: Event | null;
   onClose: () => void;
 }
 

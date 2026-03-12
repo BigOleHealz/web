@@ -2,10 +2,10 @@
 
 import { format } from "date-fns";
 import { MapPin, Clock, Ticket } from "lucide-react";
-import type { MockEvent } from "@/lib/mock-events";
+import type { Event } from "@/types/event";
 
 interface EventCardProps {
-  event: MockEvent;
+  event: Event;
   isSelected?: boolean;
   onClick: () => void;
 }
@@ -45,12 +45,16 @@ export default function EventCard({ event, isSelected, onClick }: EventCardProps
       }`}
     >
       <div className="relative h-32 overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={event.image_url}
-          alt={event.title}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-        />
+        {event.image_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={event.image_url}
+            alt={event.title}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-700" />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
         <div className="absolute bottom-2 left-3 right-3 flex items-end justify-between">
           <span className={`text-xs font-medium px-2 py-0.5 rounded-full ring-1 ${badgeClass}`}>
@@ -77,7 +81,9 @@ export default function EventCard({ event, isSelected, onClick }: EventCardProps
             <MapPin size={11} className="shrink-0" />
             <span className="truncate">{event.venue.name}</span>
             <span className="shrink-0 text-zinc-600">·</span>
-            <span className="shrink-0 text-zinc-500">{event.distance_km.toFixed(1)} km</span>
+            {event.distance_km != null && (
+              <span className="shrink-0 text-zinc-500">{event.distance_km.toFixed(1)} km</span>
+            )}
           </div>
         </div>
       </div>

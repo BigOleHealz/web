@@ -10,7 +10,7 @@ import {
   UserPlus,
   Calendar,
 } from "lucide-react";
-import type { MockEvent } from "@/lib/mock-events";
+import type { Event } from "@/types/event";
 
 const CATEGORY_COLORS: Record<string, string> = {
   music: "bg-purple-500/20 text-purple-300",
@@ -32,9 +32,9 @@ function priceLabel(min: number | null, max: number | null): string {
 }
 
 interface EventDetailProps {
-  event: MockEvent | null;
+  event: Event | null;
   onClose: () => void;
-  onInvite: (event: MockEvent) => void;
+  onInvite: (event: Event) => void;
 }
 
 export default function EventDetail({ event, onClose, onInvite }: EventDetailProps) {
@@ -50,12 +50,16 @@ export default function EventDetail({ event, onClose, onInvite }: EventDetailPro
     <div className="flex flex-col h-full">
       {/* Image hero */}
       <div className="relative h-48 shrink-0 overflow-hidden rounded-t-2xl">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={event.image_url}
-          alt={event.title}
-          className="w-full h-full object-cover"
-        />
+        {event.image_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={event.image_url}
+            alt={event.title}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-700" />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
         <button
           onClick={onClose}
@@ -98,7 +102,9 @@ export default function EventDetail({ event, onClose, onInvite }: EventDetailPro
               <span>Price</span>
             </div>
             <p className="text-white text-sm font-medium">{price}</p>
-            <p className="text-zinc-400 text-xs">{event.distance_km.toFixed(1)} km away</p>
+            <p className="text-zinc-400 text-xs">
+              {event.distance_km != null ? `${event.distance_km.toFixed(1)} km away` : "—"}
+            </p>
           </div>
         </div>
 

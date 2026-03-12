@@ -6,6 +6,9 @@
 # Stage 3 (runner)  — copy only the standalone output + static assets
 
 FROM node:20-alpine AS base
+# Prisma's query engine requires OpenSSL. Install it once here so both the
+# builder (prisma generate) and runner stages have the correct shared libraries.
+RUN apk add --no-cache openssl
 
 # ── Stage 1: install dependencies ─────────────────────────────────────────
 FROM base AS deps
@@ -32,7 +35,7 @@ ENV NODE_ENV=production
 RUN npm run build
 
 # ── Stage 3: minimal runtime image ────────────────────────────────────────
-FROM node:20-alpine AS runner
+FROM base AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

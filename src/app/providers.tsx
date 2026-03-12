@@ -25,20 +25,24 @@ interface ProvidersProps {
 }
 
 export function Providers({ children, session }: ProvidersProps) {
-  const [mswReady, setMswReady] = useState(
-    process.env.NEXT_PUBLIC_API_MOCKING !== "true"
-  );
+  const [mswReady, setMswReady] = useState(false);
 
   useEffect(() => {
-    if (process.env.NEXT_PUBLIC_API_MOCKING !== "true") return;
+    if (process.env.NEXT_PUBLIC_API_MOCKING !== "true") {
+      setMswReady(true);
+      return;
+    }
     startMockServiceWorker().then(() => setMswReady(true));
   }, []);
 
-  if (!mswReady) return null;
-
   return (
     <SessionProvider session={session}>
-      {children}
+      {/* Delay rendering children until MSW is ready (dev only).
+          Using visibility instead of null avoids a server/client HTML mismatch
+          that triggers React hydration error #418. */}
+      <div style={mswReady ? undefined : { visibility: "hidden" }}>
+        {children}
+      </div>
     </SessionProvider>
   );
 }
